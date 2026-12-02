@@ -220,7 +220,7 @@ class EnviarPedidoSoftlandTest extends TestCase
             ->assertSee('data-softland-form', false)
             ->assertSee('Enviar a Softland')
             ->assertSee('se asigna al enviar'); // número tentativo
-        $this->get('/pedidos')->assertSee('Sin enviar a Softland');
+        $this->get('/pedidos')->assertSee('Sin enviar');
 
         $this->post(route('pedidos.softland', $p))
             ->assertRedirect(route('pedidos.show', $p))
@@ -230,7 +230,7 @@ class EnviarPedidoSoftlandTest extends TestCase
             ->assertSee('· enviado')
             ->assertSee('N.º 00007836')
             ->assertDontSee('data-softland-form', false);
-        $this->get('/pedidos')->assertSee('Softland');
+        $this->get('/pedidos')->assertSee('N.º 00007836')->assertDontSee('Sin enviar'); // el número va en la columna Pedido
 
         // Un segundo POST no vuelve a insertar.
         $this->post(route('pedidos.softland', $p))->assertSessionHas('softland_error');

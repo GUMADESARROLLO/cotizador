@@ -27,8 +27,6 @@ class PedidoController extends Controller
         'pedido' => 'softland_pedido',
         'cliente' => 'cliente',
         'fecha' => 'COALESCE(fecha_pedido, created_at)',
-        'articulos' => 'lineas',
-        'softland' => 'softland_estado',
         'total' => 'total',
     ];
 
@@ -153,8 +151,8 @@ class PedidoController extends Controller
         // Datos actuales del cliente (crédito al día; puede haberse desactivado).
         $cliente = $clientes->encontrar($carrito->cliente()->codigo);
         if (! $cliente) {
-            return redirect()->route('clientes.index')
-                ->with('aviso', 'El cliente ya no está activo. Elige otro para continuar el pedido.');
+            return redirect()->route('carrito.index')
+                ->with('aviso', 'El cliente ya no está activo. Elige otro para continuar la cotización.');
         }
         $carrito->fijarCliente($cliente);
 
@@ -323,6 +321,27 @@ class PedidoController extends Controller
     }
 
     /** Sale de la edición sin guardar: el pedido queda como estaba. */
+    /**
+     * Cancelar cotización: la elimina por completo (líneas incluidas). Solo si aún no
+     * está en Softland: una vez ingresada, el pedido existe allá y no se borra aquí.
+     */
+    public function destroy(Pedido $pedido, Carrito $carrito)
+    {
+        if (! $pedido->puedeEnviarseASoftland()) {
+            return redirect()->route('pedidos.show', $pedido)
+                ->with('aviso', 'Esta cotización ya está en Softland: no se puede cancelar.');
+        }
+
+        // Si se estaba modificando en esta sesión, la cotización en curso también se descarta.
+        if ($carrito->editando() === $pedido->id) {
+            $carrito->terminar();
+        }
+
+        $pedido->delete(); // las líneas (y adjuntos) se borran en cascada
+
+        return redirect()->route('pedidos.index')->with('aviso', 'Cotización cancelada y eliminada.');
+    }
+
     public function cancelarEdicion(Carrito $carrito)
     {
         $id = $carrito->editando();
@@ -330,7 +349,7 @@ class PedidoController extends Controller
 
         return $id
             ? redirect()->route('pedidos.show', $id)->with('aviso', 'Edición cancelada. El pedido no cambió.')
-            : redirect()->route('clientes.index');
+            : redirect()->route('pedidos.index');
     }
 
     private function totales(Carrito $carrito): array

@@ -7,8 +7,9 @@ use Closure;
 use Illuminate\Http\Request;
 
 /**
- * Los artículos y el pedido solo se usan con un cliente elegido, y se
- * muestran con el nivel de precio y la moneda de ese cliente.
+ * Cambiar la cotización (artículos, fecha, confirmar…) exige un cliente elegido.
+ * Sin cliente, se vuelve al editor de la cotización, donde se elige.
+ * El nivel de precio y la moneda los aplica NivelDelCliente.
  */
 class RequiereCliente
 {
@@ -16,25 +17,18 @@ class RequiereCliente
 
     public function handle(Request $request, Closure $next)
     {
-        if ($cliente = $this->carrito->cliente()) {
-            // Precios del nivel del cliente (como el NIVEL_PRECIO del pedido en Softland)
-            // y su moneda: L = C$, D = US$.
-            if ($cliente->nivelPrecio !== '') {
-                config(['articulos.precio.nivel' => $cliente->nivelPrecio]);
-            }
-            config(['articulos.currency' => config("softland.monedas.{$cliente->monedaNivel}", 'C$')]);
-
-            return $next($request);
+        if ($this->carrito->cliente()) {
+            return (new NivelDelCliente($this->carrito))->handle($request, $next);
         }
 
         if ($request->expectsJson()) {
-            return response()->json(['message' => 'Primero elige un cliente.'], 409);
+            return response()->json(['message' => 'Primero elige el cliente de la cotización.'], 409);
         }
 
         if ($request->ajax()) {
-            return response('', 409, ['X-Redirect' => route('clientes.index')]);
+            return response('', 409, ['X-Redirect' => route('carrito.index')]);
         }
 
-        return redirect()->route('clientes.index')->with('aviso', 'Primero elige el cliente del pedido.');
+        return redirect()->route('carrito.index')->with('aviso', 'Primero elige el cliente de la cotización.');
     }
 }

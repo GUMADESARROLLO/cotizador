@@ -7,7 +7,29 @@
     $actual = $pedidos->currentPage();
     $paginas = collect(range(1, $ultima))->filter(fn ($n) => $n === 1 || $n === $ultima || abs($n - $actual) <= 2)->values();
 @endphp
-<x-layouts.app title="Historial" sub="Pedidos confirmados" section="historial">
+@php
+    $carrito = app(\App\Pedidos\Carrito::class);
+    $enCurso = $carrito->cliente() || ! $carrito->vacio();
+@endphp
+<x-layouts.app title="Cotizaciones" sub="Todas las cotizaciones por rango de fecha" section="pedidos">
+    <x-slot:actions>
+        <a href="{{ route('carrito.index') }}" class="btn btn-solid">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            {{ $enCurso ? 'Continuar cotización' : 'Crear cotización' }}
+        </a>
+    </x-slot:actions>
+
+    {{-- Cotización en curso (aún sin confirmar): a la vista para retomarla. --}}
+    @if ($enCurso)
+        @php $cc = $carrito->cliente(); $rc = $carrito->resumen(); @endphp
+        <a href="{{ route('carrito.index') }}" class="card ped-en-curso">
+            <span class="eyebrow">Cotización en curso · sin confirmar</span>
+            <strong>{{ $cc?->nombre ?? 'Sin cliente elegido' }}</strong>
+            <span class="num">{{ $rc['lineas'] }} art. · {{ dinero($rc['total']) }}</span>
+            <span class="btn btn-line">Continuar</span>
+        </a>
+    @endif
+
     <section class="card ped-block" data-historial>
         <form role="search" class="toolbar" data-filtro-form data-hoy="{{ today()->format('Y-m-d') }}">
             {{-- Rango de fechas de creación: calendario propio (no el input date del navegador). --}}
@@ -52,8 +74,6 @@
                             <x-th-orden campo="pedido" :orden="$orden">Pedido</x-th-orden>
                             <x-th-orden campo="cliente" :orden="$orden">Cliente</x-th-orden>
                             <x-th-orden campo="fecha" :orden="$orden">Fecha</x-th-orden>
-                            <x-th-orden campo="articulos" :orden="$orden" class="th-num">Artículos</x-th-orden>
-                            <x-th-orden campo="softland" :orden="$orden">Softland</x-th-orden>
                             <x-th-orden campo="total" :orden="$orden" class="th-num">Total</x-th-orden>
                             <th></th>
                         </tr>
@@ -63,7 +83,13 @@
                             <tr tabindex="0" data-href="{{ route('pedidos.show', $p) }}" style="cursor: pointer">
                                 <td style="white-space: nowrap">
                                     <a href="{{ route('pedidos.show', $p) }}" style="font-weight: 650; color: var(--color-royal)">
-                                        @if ($p->softland_pedido)<span class="num" style="font-size: 16px">{{ $p->numero() }}</span>@else<span class="tag tag-warn">Sin enviar</span>@endif
+                                        @if ($p->softland_pedido)
+                                            <span class="num" style="font-size: 16px">{{ $p->numero() }}</span>
+                                        @elseif ($p->softland_estado === \App\Models\Pedido::SOFTLAND_ERROR)
+                                            <span class="tag tag-bad">Error al enviar</span>
+                                        @else
+                                            <span class="tag tag-warn">Sin enviar</span>
+                                        @endif
                                     </a>
                                 </td>
                                 <td>
@@ -71,16 +97,6 @@
                                     @if ($p->cliente_codigo)<span class="td-sub">{{ $p->cliente_codigo }}</span>@endif
                                 </td>
                                 <td style="white-space: nowrap">{{ ($p->fecha_pedido ?? $p->created_at)->format('d/m/Y') }}</td>
-                                <td class="td-num">{{ $p->lineas }}</td>
-                                <td>
-                                    @if ($p->enviadoASoftland())
-                                        <span class="tag tag-ok">Softland <span class="num" style="margin-left: 4px">{{ $p->softland_pedido }}</span></span>
-                                    @elseif ($p->softland_estado === \App\Models\Pedido::SOFTLAND_ERROR)
-                                        <span class="tag tag-bad">Error al enviar</span>
-                                    @else
-                                        <span class="tag tag-neutral">Sin enviar a Softland</span>
-                                    @endif
-                                </td>
                                 <td class="td-num td-total">{{ dinero($p->total, $p->moneda ?? 'L') }}</td>
                                 <td class="td-chev" aria-hidden="true">{!! $chev !!}</td>
                             </tr>

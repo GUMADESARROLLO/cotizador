@@ -26,7 +26,6 @@ class ClienteController extends Controller
         return view('clientes.index', [
             'actual' => $carrito->cliente(),
             'resumen' => $carrito->resumen(),
-            'recientes' => $this->recientes(),
             // Primera página en el servidor, con los mismos params que usa el fetch (q, f, page, per).
             'listado' => $this->listado($request, $clientes),
         ]);
@@ -38,7 +37,7 @@ class ClienteController extends Controller
      *
      * @return list<array{codigo:string, nombre:string, fecha:Carbon}>
      */
-    private function recientes(): array
+    public static function recientes(): array
     {
         return Pedido::query()
             ->whereNotNull('cliente_codigo')
@@ -57,6 +56,9 @@ class ClienteController extends Controller
     {
         return view('clientes._resultados', $this->listado($request, $clientes) + [
             'actual' => $carrito->cliente()?->codigo,
+            // "elegir": dentro de la cotización (toda la fila elige). Si no: consulta con botón "Cotizar".
+            'modo' => $request->query('modo') === 'elegir' ? 'elegir' : 'consulta',
+            'enCurso' => $carrito->cliente() && ! $carrito->vacio() ? $carrito->cliente() : null,
         ]);
     }
 
@@ -106,6 +108,7 @@ class ClienteController extends Controller
 
         $carrito->fijarCliente($cliente);
 
-        return redirect()->route('articulos.index');
+        // A la cotización: se abre el buscador de artículos si aún no tiene.
+        return redirect()->route('carrito.index')->with('abrir', $carrito->vacio() ? 'articulos' : null);
     }
 }

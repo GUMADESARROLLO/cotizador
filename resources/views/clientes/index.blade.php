@@ -1,27 +1,10 @@
 <x-layouts.app title="Clientes" :sub="'Cartera de '.config('clientes.vendedor_nombre').' ('.config('clientes.vendedor').') con crédito, saldo y contacto'" section="clientes" :resumen="$resumen">
-    @if ($actual)
-        <x-slot:actions>
-            <a href="{{ route('articulos.index') }}" class="btn btn-solid">Continuar con {{ $actual->nombre }}</a>
-        </x-slot:actions>
-    @endif
+    {{-- Consulta libre. "Cotizar" en una fila crea (o continúa) la cotización con ese cliente. --}}
+    <x-slot:actions>
+        <a href="{{ route('carrito.index') }}" class="btn btn-solid">{{ $resumen['lineas'] || $actual ? 'Continuar cotización' : 'Crear cotización' }}</a>
+    </x-slot:actions>
 
-    {{-- Un solo formulario para toda la pantalla: cada fila y cada reciente traen un botón con form="form-elegir-cliente". --}}
-    <form id="form-elegir-cliente" method="POST" action="{{ route('clientes.seleccionar') }}" hidden>@csrf</form>
-
-    {{-- Últimos 3 clientes con pedido: se eligen de un toque, sin buscarlos. --}}
-    @if (count($recientes))
-        <section class="cli-recientes" aria-label="Clientes recientes">
-            <span class="cli-recientes-t">Recientes</span>
-            @foreach ($recientes as $r)
-                <button type="submit" form="form-elegir-cliente" name="codigo" value="{{ $r['codigo'] }}" class="chip cli-reciente"
-                        title="Último pedido {{ $r['fecha']->format('d/m/Y H:i') }}">
-                    <span class="num">{{ $r['codigo'] }}</span>
-                    <span class="cli-reciente-n">{{ $r['nombre'] }}</span>
-                    <span class="cli-reciente-f">Último pedido {{ $r['fecha']->format('d/m/Y H:i') }}</span>
-                </button>
-            @endforeach
-        </section>
-    @endif
+    @include('clientes._form-elegir', ['enCurso' => $actual && $resumen['lineas'] ? $actual : null])
 
     <div class="card" data-listado data-endpoint="{{ route('clientes.buscar') }}">
         <form class="toolbar" role="search" action="{{ route('clientes.index') }}">
@@ -53,7 +36,7 @@
         </form>
 
         <div data-results aria-live="polite" aria-busy="false">
-            @include('clientes._resultados', $listado + ['actual' => $actual?->codigo])
+            @include('clientes._resultados', $listado + ['actual' => $actual?->codigo, 'modo' => 'consulta', 'enCurso' => $actual && $resumen['lineas'] ? $actual : null])
         </div>
     </div>
 </x-layouts.app>

@@ -94,6 +94,8 @@ class ArticuloController extends Controller
             'reordenCargado' => $codigos && $reorden->cargado(),
             'reordenFecha' => $codigos ? $reorden->fechaCategoria() : null,
             'enCarrito' => $carrito->items(),
+            // "cotizar": buscador dentro de la cotización (con cantidades). Si no: solo consulta.
+            'cotizar' => $request->query('modo') === 'cotizar' && $carrito->cliente() !== null,
         ];
     }
 }

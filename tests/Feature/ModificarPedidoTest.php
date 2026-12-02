@@ -8,6 +8,7 @@ use App\Catalogo\DemoLotes;
 use App\Catalogo\Lote;
 use App\Catalogo\Lotes;
 use App\Models\Pedido;
+use App\Models\PedidoItem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -76,8 +77,8 @@ class ModificarPedidoTest extends TestCase
         $this->assertEquals(840, $p->total); // 8×100 + 2×20
         $this->assertEqualsCanonicalizing(['A1:8:LA-2', 'B2:2:LB-1'], $p->items->map(fn ($i) => "{$i->codigo}:".(int) $i->cantidad.":{$i->lote}")->all());
 
-        // Al terminar, el siguiente pedido empieza de cero.
-        $this->get('/articulos')->assertRedirect(route('clientes.index'));
+        // Al terminar, la siguiente cotización empieza de cero.
+        $this->get('/pedido')->assertSee('data-abrir="cliente"', false); // sin cotización en curso
     }
 
     public function test_cancelar_edicion_deja_el_pedido_igual(): void
@@ -89,7 +90,7 @@ class ModificarPedidoTest extends TestCase
         $this->post(route('pedidos.cancelar-edicion'))->assertRedirect(route('pedidos.show', $p));
 
         $this->assertEquals(5, $p->fresh('items')->items->sole()->cantidad);
-        $this->get('/articulos')->assertRedirect(route('clientes.index'));
+        $this->get('/pedido')->assertSee('data-abrir="cliente"', false); // sin cotización en curso
     }
 
     public function test_un_pedido_enviado_a_softland_no_se_puede_modificar(): void
@@ -99,7 +100,7 @@ class ModificarPedidoTest extends TestCase
 
         $this->get(route('pedidos.show', $p))->assertDontSee('Modificar pedido');
         $this->post(route('pedidos.editar', $p))->assertRedirect(route('pedidos.show', $p))->assertSessionHas('aviso');
-        $this->get('/pedido')->assertRedirect(route('clientes.index')); // no cargó nada
+        $this->get('/pedido')->assertSee('data-abrir="cliente"', false); // sin cotización en curso // no cargó nada
     }
 
     public function test_si_se_envia_mientras_se_edita_no_se_sobrescribe(): void
@@ -113,5 +114,30 @@ class ModificarPedidoTest extends TestCase
 
         $this->post('/pedidos', [])->assertRedirect(route('pedidos.show', $p))->assertSessionHas('aviso');
         $this->assertEquals(5, $p->fresh('items')->items->sole()->cantidad);
+    }
+
+    public function test_cancelar_cotizacion_la_elimina_por_completo(): void
+    {
+        $p = $this->pedidoGuardado();
+        $this->get(route('pedidos.show', $p))->assertSee('aria-label="Cancelar cotización">Cancelar<', false);
+
+        // Si se estaba modificando, también se descarta lo que estaba en curso.
+        $this->post(route('pedidos.editar', $p));
+        $this->delete(route('pedidos.destroy', $p))
+            ->assertRedirect(route('pedidos.index'))->assertSessionHas('aviso', 'Cotización cancelada y eliminada.');
+
+        $this->assertNull(Pedido::find($p->id));
+        $this->assertSame(0, PedidoItem::where('pedido_id', $p->id)->count());
+        $this->get('/pedido')->assertSee('data-abrir="cliente"', false); // sin cotización en curso
+    }
+
+    public function test_una_cotizacion_en_softland_no_se_puede_cancelar(): void
+    {
+        $p = $this->pedidoGuardado();
+        $p->update(['softland_estado' => Pedido::SOFTLAND_ENVIADO, 'softland_pedido' => '00007836']);
+
+        $this->get(route('pedidos.show', $p))->assertDontSee('aria-label="Cancelar cotización"', false);
+        $this->delete(route('pedidos.destroy', $p))->assertRedirect(route('pedidos.show', $p))->assertSessionHas('aviso');
+        $this->assertNotNull(Pedido::find($p->id));
     }
 }

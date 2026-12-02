@@ -45,10 +45,12 @@
             <span class="td-sub">Se pone en el pedido</span>
         @endif
     </td>
-    <td class="td-pedido">
-        <x-stepper :codigo="$a->codigo" :modo="$modo"
-                   :cantidad="$item ? \App\Pedidos\Carrito::capturada($item) : 0"
-                   :max="$enUnidades ? $a->maximoUnidades() : $a->maximoPedible()"
-                   :etiqueta="$a->tieneEmpaque() ? ($enUnidades ? ($a->unidadEmpaque ?: 'UND') : $a->unidad) : null" />
-    </td>
+    @if ($cotizar ?? false)
+        <td class="td-pedido">
+            <x-stepper :codigo="$a->codigo" :modo="$modo"
+                       :cantidad="$item ? \App\Pedidos\Carrito::capturada($item) : 0"
+                       :max="$enUnidades ? $a->maximoUnidades() : $a->maximoPedible()"
+                       :etiqueta="$a->tieneEmpaque() ? ($enUnidades ? ($a->unidadEmpaque ?: 'UND') : $a->unidad) : null" />
+        </td>
+    @endif
 </tr>

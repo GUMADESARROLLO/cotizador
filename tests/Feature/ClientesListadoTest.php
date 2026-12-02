@@ -63,11 +63,14 @@ class ClientesListadoTest extends TestCase
         $this->get('/clientes/buscar')->assertOk()->assertSee('Sin conexión a clientes');
     }
 
-    public function test_cliente_actual_se_marca_y_hay_atajo_para_continuar(): void
+    public function test_cliente_de_la_cotizacion_se_marca_y_hay_atajo_para_continuar(): void
     {
+        $this->get('/clientes')->assertSee('Crear cotización');
         $this->post('/clientes/seleccionar', ['codigo' => '00003']);
 
-        $this->get('/clientes')->assertSee('Continuar con FARMACIA LA PROVIDENCIA')->assertSee('Actual');
+        $this->get('/clientes')->assertSee('Continuar cotización')->assertSee('En cotización');
+        // En el selector de la cotización, toda la fila elige.
+        $this->get('/clientes/buscar?modo=elegir')->assertSee('class="cli-pick"', false)->assertSee('Actual');
     }
 
     public function test_ordena_por_columna_sobre_toda_la_cartera(): void

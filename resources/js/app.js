@@ -46,6 +46,8 @@ async function toast(message, icono = 'info') {
     if (!message) return;
     const Swal = await swal();
     Swal.fire({
+        // Con un <dialog> modal abierto, dentro de él (si no, queda detrás del modal).
+        target: document.querySelector('dialog[open]') ?? 'body',
         toast: true,
         position: 'top-end',
         icon: icono,
@@ -199,7 +201,9 @@ function initListado() {
         const filtros = $$('[data-filtro]', root);
         if (!results || !root.dataset.endpoint) return;
 
-        const url0 = new URL(location.href).searchParams;
+        // Dentro de un modal (data-listado-sin-url) no se lee ni se toca la URL de la página.
+        const sinUrl = 'listadoSinUrl' in root.dataset;
+        const url0 = sinUrl ? new URLSearchParams() : new URL(location.href).searchParams;
         const defF = filtros[0]?.dataset.filtro ?? '';
         const defPer = per ? (per.querySelector('option[selected]') ?? per.options[0])?.value : '';
         const state = {
@@ -244,7 +248,7 @@ function initListado() {
             set(url, 'o', state.o);
             set(url, 'd', state.o ? state.d : '');
 
-            if (pushUrl) {
+            if (pushUrl && !sinUrl) {
                 const page = new URL(location.href);
                 set(page, 'q', state.q);
                 set(page, 'f', state.f !== defF ? state.f : '');
@@ -332,7 +336,9 @@ function initListado() {
         });
 
         pintarControles();
-        if ('listadoLazy' in root.dataset) run({ pushUrl: false });
+        // data-listado-manual: no carga sola; quien la abre llama root.listado.cargar() (p. ej. al abrir un modal).
+        root.listado = { cargar: () => run({ pushUrl: false }) };
+        if ('listadoLazy' in root.dataset && !('listadoManual' in root.dataset)) run({ pushUrl: false });
     });
 }
 
@@ -433,7 +439,7 @@ function sync(st, value) {
                 const { res, data } = await postJson('/pedido/items', { codigo, cantidad: value, modo: st.dataset.modo });
                 if (data.resumen) renderResumen(data.resumen);
                 if (res.status === 409) {
-                    location.href = '/clientes';
+                    location.href = '/pedido'; // sin cliente: elegirlo en la cotización
                     return;
                 }
                 if (!res.ok) {
@@ -1045,9 +1051,11 @@ function initConfirmaciones() {
         const form = e.target.closest?.('form[data-swal-confirm]');
         if (!form || form.dataset.confirmado) return;
         e.preventDefault();
+        const quien = e.submitter; // p. ej. <button name="codigo" value="03164" form="…">
         const d = form.dataset;
         const Swal = await swal();
         const r = await Swal.fire({
+            target: document.querySelector('dialog[open]') ?? 'body',
             icon: 'warning',
             iconColor: COLOR_ICONO.warning,
             title: d.swalConfirm,
@@ -1065,7 +1073,8 @@ function initConfirmaciones() {
         });
         if (!r.isConfirmed) return;
         form.dataset.confirmado = '1';
-        form.submit();
+        // requestSubmit conserva el name/value del botón (form.submit() lo perdería).
+        quien ? form.requestSubmit(quien) : form.requestSubmit();
     });
 }
 

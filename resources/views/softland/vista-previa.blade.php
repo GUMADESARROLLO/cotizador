@@ -1,4 +1,4 @@
-<x-layouts.app title="Datos para Softland" sub="Encabezado y líneas que llevaría el pedido · solo vista previa" section="pedido" :resumen="$resumen">
+<x-layouts.app title="Datos para Softland" sub="Encabezado y líneas que llevaría el pedido · solo vista previa" section="pedidos" :resumen="$resumen">
     <x-slot:actions>
         <a href="{{ route('carrito.index') }}" class="btn btn-line">Volver al pedido</a>
     </x-slot:actions>

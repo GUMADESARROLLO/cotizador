@@ -4,7 +4,7 @@
     $pendiente = ! $pedido->enviadoASoftland() && $pedido->softland_estado !== \App\Models\Pedido::SOFTLAND_ENVIANDO;
     $check = '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M9.55 17.6a1 1 0 0 1-.7-.3l-4.2-4.2a1 1 0 1 1 1.4-1.4l3.5 3.5 8.3-8.3a1 1 0 1 1 1.4 1.4l-9 9a1 1 0 0 1-.7.3Z"/></svg>';
 @endphp
-<x-layouts.app :title="'Pedido '.($pedido->softland_pedido ? $pedido->numero() : 'sin enviar')" :sub="$pedido->cliente" section="historial">
+<x-layouts.app :title="$pedido->softland_pedido ? 'Pedido '.$pedido->numero() : 'Cotización sin enviar'" :sub="$pedido->cliente" section="pedidos">
     <x-slot:actions>
         {{-- Cotización en Excel (plantilla oficial): pide el N.º de licitación antes de descargar. --}}
         <button type="button" class="btn btn-line" onclick="document.getElementById('dlg-cotizacion').showModal()">
@@ -21,6 +21,13 @@
         @endif
         {{-- Envío manual a Softland: Modificar y Enviar (solo si aún no se envió ni se está enviando). --}}
         @if ($pendiente)
+            <form method="POST" action="{{ route('pedidos.destroy', $pedido) }}"
+                  data-swal-confirm="¿Cancelar la cotización?"
+                  data-swal-texto="Se elimina por completo con todos sus artículos. No se puede deshacer."
+                  data-swal-boton="Sí, cancelarla" data-swal-peligro>
+                @csrf @method('DELETE')
+                <button class="btn btn-line" style="color: var(--color-danger)" aria-label="Cancelar cotización">Cancelar</button>
+            </form>
             <form method="POST" action="{{ route('pedidos.editar', $pedido) }}">
                 @csrf
                 <button aria-label="Modificar pedido" class="btn btn-line">Modificar</button>
@@ -200,15 +207,6 @@
         </div>
     </div>
 
-    {{-- Observaciones del pedido (van a Softland): a la vista, antes de los artículos. --}}
-    @if ($pedido->notas)
-        <section class="card ped-notas" aria-label="Observaciones">
-            <div>
-                <p class="eyebrow">Observaciones</p>
-                <p class="ped-notas-texto">{{ $pedido->notas }}</p>
-            </div>
-        </section>
-    @endif
 
     {{-- Artículos con el formato de la cotización (mismos datos que el Excel). --}}
     @php
@@ -265,6 +263,16 @@
             </table>
         </div>
     </section>
+
+    {{-- Observaciones del pedido (van a Softland): debajo de los artículos. --}}
+    @if ($pedido->notas)
+        <section class="card ped-notas" aria-label="Observaciones">
+            <div>
+                <p class="eyebrow">Observaciones</p>
+                <p class="ped-notas-texto">{{ $pedido->notas }}</p>
+            </div>
+        </section>
+    @endif
 
     {{-- Contacto, aviso de crédito y estado del envío (solo si aplican). --}}
     <div class="ped-info">

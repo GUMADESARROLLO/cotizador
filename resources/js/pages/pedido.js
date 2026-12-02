@@ -271,3 +271,42 @@ function initAdjuntos() {
 }
 
 initAdjuntos();
+
+// Cotización: elegir cliente y agregar artículos en modales dentro de la misma pantalla.
+function initCotizacion() {
+    const pagina = document.querySelector('[data-cotizacion]');
+    if (!pagina) return;
+    const dlgCliente = document.querySelector('[data-dlg-cliente]');
+    const dlgArticulos = document.querySelector('[data-dlg-articulos]');
+    let cambios = false;
+
+    const abrir = (dlg) => {
+        if (!dlg) return;
+        dlg.showModal();
+        dlg.querySelector('[data-listado]')?.listado?.cargar();
+        setTimeout(() => dlg.querySelector('input[name="q"]')?.focus(), 50);
+    };
+    document.querySelectorAll('[data-cliente-abrir]').forEach((b) => b.addEventListener('click', () => abrir(dlgCliente)));
+    document.querySelectorAll('[data-articulos-abrir]').forEach((b) => b.addEventListener('click', () => abrir(dlgArticulos)));
+    document.querySelectorAll('[data-dlg-cerrar]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
+    [dlgCliente, dlgArticulos].forEach((dlg) => dlg?.addEventListener('click', (e) => e.target === dlg && dlg.close())); // clic fuera
+
+    // Cantidades puestas en el buscador: al cerrar se recarga para ver las líneas con lote y precio.
+    if (dlgArticulos) {
+        const marcar = (e) => e.target.closest('[data-stepper]') && (cambios = true);
+        dlgArticulos.addEventListener('click', marcar);
+        dlgArticulos.addEventListener('change', marcar);
+        dlgArticulos.addEventListener('close', () => {
+            if (cambios) location.reload();
+        });
+    }
+
+    // Llegando sin cliente se abre el selector; recién elegido, el buscador de artículos.
+    // setTimeout: este módulo se ejecuta antes que initListado (app.js), que crea listado.cargar().
+    setTimeout(() => {
+        if (pagina.dataset.abrir === 'cliente') abrir(dlgCliente);
+        if (pagina.dataset.abrir === 'articulos') abrir(dlgArticulos);
+    });
+}
+
+initCotizacion();

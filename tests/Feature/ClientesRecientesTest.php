@@ -32,13 +32,14 @@ class ClientesRecientesTest extends TestCase
         $this->pedido('00003', 'CLIENTE TRES', '2026-11-26 11:00:00'); // repetido: cuenta una vez
         $this->pedido('00007', 'CLIENTE SIETE', '2026-11-26 12:00:00');
 
-        $this->get('/clientes')->assertOk()
+        // Los recientes están en el selector de cliente de la cotización.
+        $this->get('/pedido')->assertOk()
             ->assertSee('Recientes')
             ->assertSeeInOrder(['CLIENTE SIETE', 'CLIENTE TRES', 'CLIENTE CINCO'])
-            ->assertSee('Último pedido 26/11/2026 11:00')
+            ->assertSee('Último pedido 26/11/2026 11:00', false)
             ->assertDontSee('CLIENTE VIEJO');
 
-        // Un toque lo elige (con sus datos al día de Softland) y lleva a artículos.
-        $this->post('/clientes/seleccionar', ['codigo' => '00003'])->assertRedirect(route('articulos.index'));
+        // Un toque lo elige (con sus datos al día de Softland) y vuelve a la cotización.
+        $this->post('/clientes/seleccionar', ['codigo' => '00003'])->assertRedirect(route('carrito.index'));
     }
 }

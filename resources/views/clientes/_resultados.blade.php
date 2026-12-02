@@ -40,12 +40,20 @@
                 @foreach ($clientes as $c)
                     <tr @class(['row-bad' => $c->moroso, 'is-actual' => $actual === $c->codigo])>
                         <td class="cli-cell">
-                            {{-- Único control de la fila: un botón real (teclado nativo); el click en cualquier parte de la fila lo activa (clientes.js). --}}
-                            <button type="submit" form="form-elegir-cliente" name="codigo" value="{{ $c->codigo }}" class="cli-pick">
-                                <span class="cli-name"><span class="num cli-code">{{ $c->codigo }}</span> · {{ $c->nombre }}</span>
-                                @if ($c->moroso)<span class="tag tag-bad">Moroso</span>@endif
-                                @if ($actual === $c->codigo)<span class="tag tag-info">Actual</span>@endif
-                            </button>
+                            @if (($modo ?? 'consulta') === 'elegir')
+                                {{-- Único control de la fila: un botón real (teclado nativo); el click en cualquier parte de la fila lo activa (clientes.js). --}}
+                                <button type="submit" form="form-elegir-cliente" name="codigo" value="{{ $c->codigo }}" class="cli-pick">
+                                    <span class="cli-name"><span class="num cli-code">{{ $c->codigo }}</span> · {{ $c->nombre }}</span>
+                                    @if ($c->moroso)<span class="tag tag-bad">Moroso</span>@endif
+                                    @if ($actual === $c->codigo)<span class="tag tag-info">Actual</span>@endif
+                                </button>
+                            @else
+                                <span class="cli-pick cli-pick-txt">
+                                    <span class="cli-name"><span class="num cli-code">{{ $c->codigo }}</span> · {{ $c->nombre }}</span>
+                                    @if ($c->moroso)<span class="tag tag-bad">Moroso</span>@endif
+                                    @if ($actual === $c->codigo)<span class="tag tag-info">En cotización</span>@endif
+                                </span>
+                            @endif
                             @if ($c->ruc)<span class="td-sub">RUC {{ $c->ruc }}</span>@endif
                             @if ($c->direccion)<span class="td-sub cli-dir" title="{{ $c->direccion }}">{{ $c->direccion }}</span>@endif
                         </td>
@@ -64,9 +72,16 @@
                                 <span class="td-sub">—</span>
                             @endif
                         </td>
-                        <td class="cli-go" aria-hidden="true">
-                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
-                        </td>
+                        @if (($modo ?? 'consulta') === 'elegir')
+                            <td class="cli-go" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
+                            </td>
+                        @else
+                            <td class="cli-cotizar">
+                                <button type="submit" form="form-elegir-cliente" name="codigo" value="{{ $c->codigo }}" class="btn btn-line btn-sm"
+                                        aria-label="Crear cotización para {{ $c->nombre }}">Cotizar</button>
+                            </td>
+                        @endif
                     </tr>
                 @endforeach
             </tbody>
@@ -74,7 +89,7 @@
     </div>
 
     <div class="tfoot">
-        <span>Mostrando {{ number_format($desde) }}–{{ number_format($hasta) }} de {{ number_format($total) }} clientes · Elige un cliente para empezar su pedido</span>
+        <span>Mostrando {{ number_format($desde) }}–{{ number_format($hasta) }} de {{ number_format($total) }} clientes{{ ($modo ?? 'consulta') === 'elegir' ? ' · Elige el cliente de la cotización' : '' }}</span>
         @if ($paginas > 1)
             <nav class="pager" aria-label="Paginación">
                 <button type="button" class="pager-btn" data-page="{{ $pagina - 1 }}" @disabled($pagina <= 1) aria-label="Página anterior">‹</button>

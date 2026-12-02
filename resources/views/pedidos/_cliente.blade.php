@@ -30,7 +30,7 @@
             @endif
         </div>
         @if ($cambiar)
-            <a href="{{ route('clientes.index') }}" class="btn btn-line" style="min-height: 32px; padding: 0 10px; font-size: 13px">Cambiar</a>
+            <button type="button" data-cliente-abrir class="btn btn-line" style="min-height: 32px; padding: 0 10px; font-size: 13px">Cambiar</button>
         @endif
     </div>
     @if ($total !== null && $cliente->creditoComparable())

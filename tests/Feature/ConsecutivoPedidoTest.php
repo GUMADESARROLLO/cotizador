@@ -76,7 +76,7 @@ class ConsecutivoPedidoTest extends TestCase
         });
 
         $this->post('/clientes/seleccionar', ['codigo' => '00003']);
-        $this->get('/pedido')->assertDontSee('Pedido Softland'); // vacío: no se muestra
+        $this->get('/pedido')->assertDontSee('ped-confirm-top', false); // sin artículos: no se puede confirmar
 
         $this->postJson('/pedido/items', ['codigo' => 'A1', 'cantidad' => 1]);
         $this->get('/pedido')->assertOk()

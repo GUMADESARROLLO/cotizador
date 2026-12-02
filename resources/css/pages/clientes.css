@@ -115,3 +115,19 @@
         color: var(--color-royal);
     }
 }
+
+/* Consulta: el nombre no elige; el botón "Cotizar" crea la cotización con ese cliente. */
+@layer components {
+    .tbl-clientes .cli-pick-txt {
+        cursor: text;
+    }
+    .cli-cotizar {
+        width: 1%;
+        white-space: nowrap;
+    }
+    .btn.btn-sm {
+        min-height: 32px;
+        padding: 0 12px;
+        font-size: 13px;
+    }
+}

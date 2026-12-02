@@ -1,17 +1,34 @@
-<x-layouts.app title="Pedido" sub="Revisa cantidades, lotes y precios antes de confirmar" section="pedido" :resumen="$resumen">
+@php
+    $hayItems = count($items) > 0;
+    $buscarIco = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>';
+    $limpiarIco = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>';
+    $flecha = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M4.3 8.3a1 1 0 0 1 1.4 0l6.3 6.29 6.3-6.3a1 1 0 1 1 1.4 1.42l-7 7a1 1 0 0 1-1.4 0l-7-7a1 1 0 0 1 0-1.42Z"/></svg>';
+@endphp
+<x-layouts.app :title="$editando ? 'Modificar pedido' : 'Cotización'"
+               :sub="$cliente ? 'Agrega los artículos, revisa cantidades, lotes y precios y confírmala' : 'Primero elige el cliente de la cotización'"
+               section="pedidos" :resumen="$resumen">
     <x-slot:actions>
-        @if (count($items))
+        @if ($hayItems)
             <a href="{{ route('softland.vista-previa') }}" class="btn btn-line">Ver datos para Softland</a>
             {{-- Envía el formulario de observaciones (form="form-confirmar"); ver initConfirmForm en app.js. --}}
-            <button form="form-confirmar" class="btn btn-solid ped-confirm-top">{{ $editando ? 'Guardar cambios' : 'Confirmar pedido' }}</button>
+            <button form="form-confirmar" class="btn btn-solid ped-confirm-top">{{ $editando ? 'Guardar cambios' : 'Confirmar' }}</button>
         @endif
-        <a href="{{ route('articulos.index') }}" class="btn btn-line">Agregar artículos</a>
-        @if (count($items))
+        @if ($editando)
+            @if ($hayItems)
+                <form method="POST" action="{{ route('carrito.vaciar') }}"
+                      data-swal-confirm="¿Vaciar el pedido?" data-swal-texto="Se quitarán todos los artículos."
+                      data-swal-boton="Sí, vaciar" data-swal-peligro>
+                    @csrf @method('DELETE')
+                    <button class="btn btn-line" style="color: var(--color-danger)">Vaciar</button>
+                </form>
+            @endif
+        @elseif ($cliente || $hayItems)
+            {{-- Cancelar cotización: quita cliente y artículos (aún no se ha guardado) y vuelve a Cotizaciones. --}}
             <form method="POST" action="{{ route('carrito.vaciar') }}"
-                  data-swal-confirm="¿Vaciar el pedido?" data-swal-texto="Se quitarán todos los artículos."
-                  data-swal-boton="Sí, vaciar" data-swal-peligro>
+                  data-swal-confirm="¿Cancelar la cotización?" data-swal-texto="Se quitan el cliente y todos los artículos."
+                  data-swal-boton="Sí, cancelarla" data-swal-peligro>
                 @csrf @method('DELETE')
-                <button class="btn btn-line" style="color: var(--color-danger)">Vaciar</button>
+                <button class="btn btn-line" style="color: var(--color-danger)" aria-label="Cancelar cotización">Cancelar</button>
             </form>
         @endif
     </x-slot:actions>
@@ -29,30 +46,31 @@
         </div>
     @endif
 
-    <div data-cart-empty @if (count($items)) hidden @endif class="card ped-block">
-        <div class="empty">
-            <strong>Tu pedido está vacío</strong>
-            Busca artículos y agrégalos; aquí verás cantidades y total.
-            <div style="margin-top: 16px"><a href="{{ route('articulos.index') }}" class="btn btn-solid">Buscar artículos</a></div>
-        </div>
-    </div>
+    {{-- Elegir cliente (modal y recientes): si ya hay artículos de otro cliente, pide confirmar. --}}
+    @include('clientes._form-elegir', ['enCurso' => $cliente && $hayItems ? $cliente : null])
 
-    @if (count($items))
-        {{-- Misma estructura que el detalle de un pedido guardado: resumen arriba
-             (cliente · fecha · N.º Softland · total), observaciones + confirmar y la tabla. --}}
-        <div data-cart-content class="ped-pagina">
-            <div class="ped-cabecera">
+    {{-- Misma estructura que el detalle de un pedido guardado: resumen arriba
+         (cliente · fecha · N.º Softland · total), observaciones y la tabla. --}}
+    <div class="ped-pagina" data-cotizacion @if (! $cliente) data-abrir="cliente" @elseif (session('abrir') === 'articulos') data-abrir="articulos" @endif>
+        <div class="ped-cabecera">
+            @if ($cliente)
                 @include('pedidos._cliente', ['cliente' => $cliente, 'total' => $resumen['total'], 'cambiar' => true])
+            @else
+                <button type="button" class="card ped-sin-cliente" data-cliente-abrir>
+                    <span class="eyebrow">Cliente de la cotización</span>
+                    <strong>Elige el cliente</strong>
+                    <span>Busca por código, nombre o RUC: define el nivel de precio.</span>
+                </button>
+            @endif
 
-                {{-- Fecha: hoy por defecto; se puede poner otra (p. ej. armarlo hoy con fecha del lunes). --}}
+            {{-- Fecha: hoy por defecto; se puede poner otra (p. ej. armarlo hoy con fecha del lunes). --}}
+            @if ($cliente)
                 <button type="button" data-fecha-trigger aria-haspopup="dialog" aria-label="Cambiar fecha del pedido"
                         data-fecha="{{ $fecha->format('Y-m-d') }}" data-hoy="{{ today()->format('Y-m-d') }}" data-min="{{ $fechaMin->format('Y-m-d') }}" data-max="{{ $fechaMax->format('Y-m-d') }}"
                         class="kpi kpi-btn">
                     <span class="kpi-label">Fecha del pedido</span>
                     <span class="kpi-value" style="font-size: 24px" data-fecha-texto>{{ fecha_corta($fecha) }}</span>
-                    <span class="kpi-sub kpi-accion">Cambiar fecha
-                        <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M4.3 8.3a1 1 0 0 1 1.4 0l6.3 6.29 6.3-6.3a1 1 0 1 1 1.4 1.42l-7 7a1 1 0 0 1-1.4 0l-7-7a1 1 0 0 1 0-1.42Z"/></svg>
-                    </span>
+                    <span class="kpi-sub kpi-accion">Cambiar fecha {!! $flecha !!}</span>
                 </button>
 
                 {{-- Toca → elegir el consecutivo (DESP-A, DESP-B…); el número cambia según el elegido. --}}
@@ -60,53 +78,41 @@
                         class="kpi kpi-btn">
                     <span class="kpi-label">Pedido Softland</span>
                     <span class="kpi-value" style="font-size: 24px" data-numero-pedido>{{ $numeroPedido ? 'N.º '.$numeroPedido : '—' }}</span>
-                    <span class="kpi-sub kpi-accion">Consecutivo <b data-consecutivo-texto>{{ $codigoConsecutivo }}</b>
-                        <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M4.3 8.3a1 1 0 0 1 1.4 0l6.3 6.29 6.3-6.3a1 1 0 1 1 1.4 1.42l-7 7a1 1 0 0 1-1.4 0l-7-7a1 1 0 0 1 0-1.42Z"/></svg>
-                    </span>
+                    <span class="kpi-sub kpi-accion">Consecutivo <b data-consecutivo-texto>{{ $codigoConsecutivo }}</b> {!! $flecha !!}</span>
                 </button>
-
+            @else
                 <div class="kpi">
-                    <p class="kpi-label">Total</p>
-                    <p class="kpi-value" style="color: var(--color-royal)" data-cart-total>{{ dinero($resumen['total']) }}</p>
-                    <p class="kpi-sub"><span data-cart-lineas>{{ $resumen['lineas'] }}</span> artículo(s) · <span data-cart-piezas>{{ cantidad($resumen['piezas']) }}</span> pieza(s)</p>
+                    <p class="kpi-label">Fecha del pedido</p>
+                    <p class="kpi-value" style="font-size: 24px">{{ fecha_corta($fecha) }}</p>
+                    <p class="kpi-sub">Se puede cambiar al elegir el cliente</p>
                 </div>
+                <div class="kpi">
+                    <p class="kpi-label">Pedido Softland</p>
+                    <p class="kpi-value" style="font-size: 24px; color: var(--color-ink-soft)">—</p>
+                    <p class="kpi-sub">Consecutivo <b>{{ $codigoConsecutivo }}</b></p>
+                </div>
+            @endif
+
+            <div class="kpi">
+                <p class="kpi-label">Total</p>
+                <p class="kpi-value" style="color: var(--color-royal)" data-cart-total>{{ dinero($resumen['total']) }}</p>
+                <p class="kpi-sub"><span data-cart-lineas>{{ $resumen['lineas'] }}</span> artículo(s) · <span data-cart-piezas>{{ cantidad($resumen['piezas']) }}</span> pieza(s)</p>
             </div>
+        </div>
 
-            {{-- Observaciones (van a Softland). El botón que envía está en el encabezado (form="form-confirmar"). --}}
-            <form method="POST" action="{{ route('pedidos.store') }}" id="form-confirmar" data-confirm-form class="card ped-notas ped-confirmar">
-                @csrf
-                <div class="ped-confirmar-obs">
-                    <label for="notas" class="eyebrow">Observaciones</label>
-                    {{-- Editor minimalista de texto plano: Softland guarda las observaciones como texto simple. --}}
-                    <div class="obs-editor" data-obs-editor>
-                        <div class="obs-barra" role="toolbar" aria-label="Formato de las observaciones">
-                            <button type="button" class="obs-btn" data-obs="vineta" title="Viñeta al inicio de la línea">
-                                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4" cy="6" r="1.2" fill="currentColor"/><circle cx="4" cy="12" r="1.2" fill="currentColor"/><circle cx="4" cy="18" r="1.2" fill="currentColor"/></svg>
-                                Viñeta
-                            </button>
-                            <button type="button" class="obs-btn" data-obs="mayusculas" title="Pasar a MAYÚSCULAS (la selección o todo)">
-                                <span class="obs-aa" aria-hidden="true">AA</span>
-                                Mayúsculas
-                            </button>
-                            <button type="button" class="obs-btn" data-obs="limpiar" title="Borrar las observaciones">
-                                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>
-                                Limpiar
-                            </button>
-                            <span class="obs-contador" data-obs-contador aria-live="polite">0 / 2000</span>
-                        </div>
-                        <textarea id="notas" name="notas" rows="3" maxlength="2000"
-                                  placeholder="Ej.: ORDEN DE COMPRA No. 121164">{{ old('notas', $observaciones) }}</textarea>
-                    </div>
-                    <p class="hint">Texto simple: va a Softland como observaciones del pedido.</p>
-                </div>
-            </form>
 
-            <section class="card" aria-label="Artículos del pedido">
-                <div class="card-head">
-                    <h2><span data-cart-lineas>{{ $resumen['lineas'] }}</span> artículo(s)</h2>
-                    <small>Toca una fila para editar cantidad, precio o lote</small>
-                </div>
-                <div class="tbl-box">
+        <section class="card" aria-label="Artículos de la cotización">
+            <div class="card-head">
+                <h2><span data-cart-lineas>{{ $resumen['lineas'] }}</span> artículo(s)</h2>
+                @if ($hayItems)<small>Toca una fila para editar cantidad, precio o lote</small>@endif
+                <button type="button" class="btn btn-solid ped-agregar" data-articulos-abrir @disabled(! $cliente)
+                        @if (! $cliente) title="Primero elige el cliente" @endif>
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                    Agregar artículos
+                </button>
+            </div>
+            @if ($hayItems)
+                <div class="tbl-box" data-cart-content>
                     <table class="tbl" data-orden-local>
                         <thead>
                             <tr>
@@ -129,11 +135,139 @@
                         </tbody>
                     </table>
                 </div>
-            </section>
+            @endif
+            <div class="empty" data-cart-empty @if ($hayItems) hidden @endif>
+                <strong>{{ $cliente ? 'La cotización no tiene artículos' : 'Aún no hay cliente' }}</strong>
+                {{ $cliente ? 'Usa “Agregar artículos” para buscarlos y poner cantidades.' : 'Elige el cliente para poder agregar artículos.' }}
+            </div>
+        </section>
+
+        {{-- Observaciones (van a Softland). El botón que envía está en el encabezado (form="form-confirmar"). --}}
+        <form method="POST" action="{{ route('pedidos.store') }}" id="form-confirmar" data-confirm-form class="card ped-notas ped-confirmar">
+            @csrf
+            <div class="ped-confirmar-obs">
+                <label for="notas" class="eyebrow">Observaciones</label>
+                {{-- Editor minimalista de texto plano: Softland guarda las observaciones como texto simple. --}}
+                <div class="obs-editor" data-obs-editor>
+                    <div class="obs-barra" role="toolbar" aria-label="Formato de las observaciones">
+                        <button type="button" class="obs-btn" data-obs="vineta" title="Viñeta al inicio de la línea">
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4" cy="6" r="1.2" fill="currentColor"/><circle cx="4" cy="12" r="1.2" fill="currentColor"/><circle cx="4" cy="18" r="1.2" fill="currentColor"/></svg>
+                            Viñeta
+                        </button>
+                        <button type="button" class="obs-btn" data-obs="mayusculas" title="Pasar a MAYÚSCULAS (la selección o todo)">
+                            <span class="obs-aa" aria-hidden="true">AA</span>
+                            Mayúsculas
+                        </button>
+                        <button type="button" class="obs-btn" data-obs="limpiar" title="Borrar las observaciones">
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>
+                            Limpiar
+                        </button>
+                        <span class="obs-contador" data-obs-contador aria-live="polite">0 / 2000</span>
+                    </div>
+                    <textarea id="notas" name="notas" rows="3" maxlength="2000"
+                              placeholder="Ej.: ORDEN DE COMPRA No. 121164">{{ old('notas', $observaciones) }}</textarea>
+                </div>
+                <p class="hint">Texto simple: va a Softland como observaciones del pedido.</p>
+            </div>
+        </form>
+    </div>
+
+    {{-- ===== Modal: elegir cliente (búsqueda en la cartera del vendedor) ===== --}}
+    <dialog class="dlg dlg-ancho" data-dlg-cliente aria-labelledby="dlg-cliente-t">
+        <div class="dlg-form">
+            <div class="adj-head">
+                <div>
+                    <h2 id="dlg-cliente-t" class="dlg-title">Cliente de la cotización</h2>
+                    <p class="dlg-sub">Toca un cliente para elegirlo: define el nivel de precio y la condición de pago.</p>
+                </div>
+                <button type="button" class="icon-btn" data-dlg-cerrar aria-label="Cerrar">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                </button>
+            </div>
+            @if (count($recientes))
+                <div class="cli-recientes" aria-label="Clientes recientes">
+                    <span class="cli-recientes-t">Recientes</span>
+                    @foreach ($recientes as $r)
+                        <button type="submit" form="form-elegir-cliente" name="codigo" value="{{ $r['codigo'] }}" class="chip cli-reciente"
+                                title="Último pedido {{ $r['fecha']->format('d/m/Y H:i') }}">
+                            <span class="num">{{ $r['codigo'] }}</span>
+                            <span class="cli-reciente-n">{{ $r['nombre'] }}</span>
+                        </button>
+                    @endforeach
+                </div>
+            @endif
+            <div class="dlg-lista" data-listado data-listado-manual data-listado-sin-url data-endpoint="{{ route('clientes.buscar', ['modo' => 'elegir']) }}">
+                <form class="toolbar" role="search">
+                    <div class="seg" role="group" aria-label="Segmento de clientes">
+                        @foreach (['todos' => 'Todos', 'morosos' => 'Morosos', 'saldo' => 'Con saldo'] as $clave => $texto)
+                            <button type="button" class="seg-btn {{ $clave === 'todos' ? 'on' : '' }}" data-filtro="{{ $clave }}" aria-pressed="{{ $clave === 'todos' ? 'true' : 'false' }}">{{ $texto }} <span class="seg-n" data-seg-n="{{ $clave }}">…</span></button>
+                        @endforeach
+                    </div>
+                    <label class="search-box">
+                        <span class="sr-only">Buscar cliente, código o RUC</span>
+                        {!! $buscarIco !!}
+                        <input type="search" name="q" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="Buscar cliente, código o RUC…">
+                        <button type="button" class="search-clear" data-clear hidden aria-label="Borrar búsqueda">{!! $limpiarIco !!}</button>
+                    </label>
+                    <label class="select-sm toolbar-grow">
+                        <span class="sr-only">Filas por página</span>
+                        <select name="per">
+                            @foreach ([10, 25, 50] as $n)
+                                <option value="{{ $n }}" @if ($n === 10) selected @endif>{{ $n }}</option>
+                            @endforeach
+                        </select>
+                    </label>
+                </form>
+                <div data-results aria-live="polite" aria-busy="false"><p class="empty">Cargando clientes…</p></div>
+            </div>
         </div>
+    </dialog>
+
+    {{-- ===== Modal: agregar artículos (catálogo con cantidades) ===== --}}
+    @if ($cliente)
+        <dialog class="dlg dlg-ancho" data-dlg-articulos aria-labelledby="dlg-articulos-t">
+            <div class="dlg-form">
+                <div class="adj-head">
+                    <div>
+                        <h2 id="dlg-articulos-t" class="dlg-title">Agregar artículos</h2>
+                        <p class="dlg-sub">Precio {{ config('articulos.precio.nivel') }} · pon la cantidad con + / −; se agrega al momento.</p>
+                    </div>
+                    <div class="dlg-head-acc">
+                        <span class="dlg-resumen"><b class="num" data-cart-lineas>{{ $resumen['lineas'] }}</b> art. · <b class="num" data-cart-total>{{ dinero($resumen['total']) }}</b></span>
+                        <button type="button" class="btn btn-solid" data-dlg-cerrar>Listo</button>
+                    </div>
+                </div>
+                <div class="dlg-lista" data-listado data-listado-manual data-listado-sin-url data-endpoint="{{ route('articulos.buscar', ['modo' => 'cotizar']) }}">
+                    <form class="toolbar" role="search">
+                        <div class="chips" role="group" aria-label="Filtrar artículos">
+                            <button type="button" class="chip on" data-filtro="existencia" aria-pressed="true">Con existencia</button>
+                            <button type="button" class="chip" data-filtro="todos" aria-pressed="false">Todos</button>
+                            @if ($prioridadDisponible)
+                                <button type="button" class="chip" data-filtro="prioridad" aria-pressed="false">Prioridad A</button>
+                            @endif
+                        </div>
+                        <label class="search-box">
+                            <span class="sr-only">Buscar artículo por código o descripción</span>
+                            {!! $buscarIco !!}
+                            <input type="search" name="q" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="Buscar artículo o código…">
+                            <button type="button" class="search-clear" data-clear hidden aria-label="Borrar búsqueda">{!! $limpiarIco !!}</button>
+                        </label>
+                        <label class="select-sm toolbar-grow">
+                            <span class="sr-only">Filas por página</span>
+                            <select name="per">
+                                @foreach ([10, 20, 50] as $n)
+                                    <option value="{{ $n }}" @if ($n === 20) selected @endif>{{ $n }}</option>
+                                @endforeach
+                            </select>
+                        </label>
+                    </form>
+                    <div data-results aria-live="polite" aria-busy="false"><p class="empty">Cargando artículos…</p></div>
+                </div>
+            </div>
+        </dialog>
     @endif
 
-    @if (count($items))
+    @if ($cliente)
     {{-- Consecutivo de Softland del pedido (bottom sheet): los que empiezan con DESP-. --}}
     <dialog data-consecutivo-sheet class="lote-sheet" aria-labelledby="consecutivo-sheet-titulo">
         <div class="sheet-panel" data-sheet-panel>

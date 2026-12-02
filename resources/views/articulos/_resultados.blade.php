@@ -30,12 +30,14 @@
                     <x-th-orden campo="meses" :orden="$orden" class="th-num" title="Meses de inventario = disponible 002+005+006 / promedio mensual privado">Meses inv.</x-th-orden>
                     <x-th-orden campo="existencia" :orden="$orden" class="th-num">Disponible</x-th-orden>
                     <x-th-orden campo="precio" :orden="$orden" class="th-num">Precio</x-th-orden>
-                    <th scope="col" class="th-pedido">Pedido</th>
+                    @if ($cotizar ?? false)
+                        <th scope="col" class="th-pedido">Cotización</th>
+                    @endif
                 </tr>
             </thead>
             <tbody>
                 @foreach ($articulos as $a)
-                    @include('articulos._fila', ['a' => $a, 'item' => $enCarrito[$a->codigo] ?? null, 'imagen' => $imagenes[$a->codigo] ?? null, 'prioridad' => $loop->index < 4, 'reorden' => $reordenCargado ? ($reorden[$a->codigo] ?? []) : null, 'reordenFecha' => $reordenFecha])
+                    @include('articulos._fila', ['a' => $a, 'item' => $enCarrito[$a->codigo] ?? null, 'imagen' => $imagenes[$a->codigo] ?? null, 'prioridad' => $loop->index < 4, 'reorden' => $reordenCargado ? ($reorden[$a->codigo] ?? []) : null, 'reordenFecha' => $reordenFecha, 'cotizar' => $cotizar ?? false])
                 @endforeach
             </tbody>
         </table>

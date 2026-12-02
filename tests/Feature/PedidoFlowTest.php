@@ -27,20 +27,25 @@ class PedidoFlowTest extends TestCase
     /** Clientes demo: 00003 al día (disponible 2,500), 00004 moroso. */
     private function elegirCliente(string $codigo = '00003'): void
     {
-        $this->post('/clientes/seleccionar', ['codigo' => $codigo])->assertRedirect(route('articulos.index'));
+        $this->post('/clientes/seleccionar', ['codigo' => $codigo])->assertRedirect(route('carrito.index'));
     }
 
     // ---------- Paso 1: cliente ----------
 
-    public function test_sin_cliente_el_inicio_lleva_a_elegirlo(): void
+    public function test_sin_cliente_clientes_y_articulos_son_de_consulta_y_la_cotizacion_pide_cliente(): void
     {
-        $this->get('/')->assertRedirect(route('clientes.index'));
-        $this->get('/clientes')->assertOk()->assertSee('Buscar cliente, código o RUC');
-        $this->get('/articulos')->assertRedirect(route('clientes.index'));
-        $this->get('/pedido')->assertRedirect(route('clientes.index'));
+        // Inicio = Pedidos con "Crear cotización".
+        $this->get('/')->assertRedirect(route('pedidos.index'));
+        $this->get('/pedidos')->assertOk()->assertSee('Crear cotización');
+        // Consulta libre, sin cliente: sin cantidades ni "Cotizar" obligatorio.
+        $this->get('/clientes')->assertOk()->assertSee('Buscar cliente, código o RUC')->assertSee('Cotizar');
+        $this->get('/articulos')->assertOk()->assertSee('Buscar artículo o código')->assertDontSee('data-stepper', false);
+        $this->get('/articulos/buscar?q=to&modo=cotizar')->assertOk()->assertDontSee('data-stepper', false);
+        // El editor abre el selector de cliente; cambiar la cotización exige cliente.
+        $this->get('/pedido')->assertOk()->assertSee('Elige el cliente')->assertSee('data-abrir="cliente"', false);
         $this->postJson('/pedido/items', ['codigo' => 'X', 'cantidad' => 1])->assertStatus(409);
-        $this->get('/articulos/buscar?q=to', ['X-Requested-With' => 'XMLHttpRequest'])
-            ->assertStatus(409)->assertHeader('X-Redirect', route('clientes.index'));
+        $this->post('/pedido/fecha', ['fecha' => today()->format('Y-m-d')], ['X-Requested-With' => 'XMLHttpRequest'])
+            ->assertStatus(409)->assertHeader('X-Redirect', route('carrito.index'));
     }
 
     public function test_busqueda_de_clientes_muestra_moroso_y_credito(): void
@@ -56,13 +61,17 @@ class PedidoFlowTest extends TestCase
         $this->get('/clientes/buscar?q=00005')->assertSee('FARMACIA LOPEZ')->assertDontSee('PROVIDENCIA');
     }
 
-    public function test_elegir_cliente_abre_articulos_con_el_cliente_visible(): void
+    public function test_elegir_cliente_abre_la_cotizacion_con_el_buscador_de_articulos(): void
     {
-        $this->elegirCliente('00004');
+        $this->post('/clientes/seleccionar', ['codigo' => '00004'])
+            ->assertRedirect(route('carrito.index'))->assertSessionHas('abrir', 'articulos');
 
-        $this->get('/')->assertRedirect(route('articulos.index'));
-        $this->get('/articulos')->assertOk()
-            ->assertSee('FARMACIA LA UNION');
+        $this->get('/pedido')->assertOk()->assertSee('FARMACIA LA UNION')
+            ->assertSee('data-abrir="articulos"', false)->assertSee('Agregar artículos');
+        // En la cotización, el buscador trae cantidades; en Artículos (consulta), no.
+        $this->get('/articulos/buscar?q=tornillo&modo=cotizar')->assertSee('data-stepper', false);
+        $this->get('/articulos/buscar?q=tornillo')->assertDontSee('data-stepper', false);
+        $this->get('/pedidos')->assertSee('Continuar cotización')->assertSee('Cotización en curso');
     }
 
     public function test_solo_clientes_del_vendedor_configurado(): void
@@ -72,14 +81,14 @@ class PedidoFlowTest extends TestCase
 
         $this->from('/clientes')->post('/clientes/seleccionar', ['codigo' => '00020'])
             ->assertRedirect('/clientes')->assertSessionHas('aviso');
-        $this->get('/articulos')->assertRedirect(route('clientes.index'));
+        $this->get('/pedido')->assertSee('data-abrir="cliente"', false); // sin cotización en curso
     }
 
     public function test_cliente_inexistente_no_se_puede_elegir(): void
     {
         $this->from('/clientes')->post('/clientes/seleccionar', ['codigo' => 'NOPE'])
             ->assertRedirect('/clientes')->assertSessionHas('aviso');
-        $this->get('/articulos')->assertRedirect(route('clientes.index'));
+        $this->get('/pedido')->assertSee('data-abrir="cliente"', false); // sin cotización en curso
     }
 
     // ---------- Paso 2: artículos ----------
@@ -88,7 +97,7 @@ class PedidoFlowTest extends TestCase
     {
         $this->elegirCliente();
         $this->get('/articulos')->assertOk()->assertSee('Buscar artículo o código');
-        $this->get('/pedido')->assertOk()->assertSee('Tu pedido está vacío');
+        $this->get('/pedido')->assertOk()->assertSee('La cotización no tiene artículos');
         $this->get('/pedidos')->assertOk()->assertSee('Aún no hay pedidos');
     }
 
@@ -187,8 +196,8 @@ class PedidoFlowTest extends TestCase
         $this->get(route('pedidos.show', $pedido))->assertSee('FARMACIA LA PROVIDENCIA')->assertSee('$310.00');
         $this->get('/pedidos?q=00003')->assertSee('Sin enviar')->assertDontSee('P-000001');
 
-        // El siguiente pedido empieza otra vez eligiendo cliente.
-        $this->get('/articulos')->assertRedirect(route('clientes.index'));
+        // La siguiente cotización empieza otra vez eligiendo cliente.
+        $this->get('/pedido')->assertSee('data-abrir="cliente"', false); // sin cotización en curso
     }
 
     public function test_aviso_de_credito_no_bloquea(): void
@@ -222,7 +231,7 @@ class PedidoFlowTest extends TestCase
 
         $this->app->instance(Clientes::class, new DemoClientes([]));
 
-        $this->post('/pedidos', [])->assertRedirect(route('clientes.index'))->assertSessionHas('aviso');
+        $this->post('/pedidos', [])->assertRedirect(route('carrito.index'))->assertSessionHas('aviso');
         $this->assertSame(0, Pedido::count());
     }
 

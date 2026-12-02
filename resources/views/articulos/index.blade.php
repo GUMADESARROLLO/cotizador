@@ -1,12 +1,10 @@
 @php
     $nivel = config('articulos.precio.nivel');
 @endphp
-<x-layouts.app title="Artículos" :sub="'Precio '.$nivel.' y existencia en línea'" section="articulos" :resumen="$resumen">
+<x-layouts.app title="Artículos" :sub="'Precio '.$nivel.($cliente ? ' (cliente de la cotización en curso)' : '').' y existencia en línea'" section="articulos" :resumen="$resumen">
+    {{-- Consulta libre de precios y existencia. Para cotizar: botón de la derecha. --}}
     <x-slot:actions>
-        <a href="{{ route('carrito.index') }}" class="btn btn-solid">
-            Ver pedido
-            <span class="num"><span data-cart-lineas>{{ $resumen['lineas'] }}</span> art. · <span data-cart-total>{{ dinero($resumen['total']) }}</span></span>
-        </a>
+        <a href="{{ route('carrito.index') }}" class="btn btn-solid">{{ $resumen['lineas'] || $cliente ? 'Continuar cotización' : 'Crear cotización' }}</a>
     </x-slot:actions>
 
     <section class="card" data-listado data-endpoint="{{ route('articulos.buscar') }}" aria-label="Catálogo de artículos">

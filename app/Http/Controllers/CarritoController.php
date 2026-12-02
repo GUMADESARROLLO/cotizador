@@ -8,6 +8,7 @@ use App\Catalogo\Catalogo;
 use App\Catalogo\Imagenes;
 use App\Catalogo\Lote;
 use App\Catalogo\Lotes;
+use App\Catalogo\Reorden;
 use App\Models\Pedido;
 use App\Pedidos\Carrito;
 use App\Pedidos\Linea;
@@ -20,7 +21,7 @@ use Throwable;
 
 class CarritoController extends Controller
 {
-    public function index(Carrito $carrito, ConsecutivoPedido $consecutivo, Lotes $lotes, Imagenes $imagenes)
+    public function index(Carrito $carrito, ConsecutivoPedido $consecutivo, Lotes $lotes, Imagenes $imagenes, Reorden $reorden)
     {
         // Consecutivo elegido (por defecto DESP-A), los DESP- que se pueden elegir
         // y el número tentativo que tendría el pedido en Softland (solo lectura).
@@ -28,7 +29,7 @@ class CarritoController extends Controller
         $consecutivos = [];
         $numero = null;
         try {
-            if (! $carrito->vacio()) {
+            if ($carrito->cliente()) {
                 $consecutivos = $consecutivo->disponibles();
                 $numero = $consecutivos[$codigo]['siguiente'] ?? $consecutivo->siguiente($codigo);
             }
@@ -60,6 +61,9 @@ class CarritoController extends Controller
             'fecha' => $carrito->fecha(),
             'fechaMin' => today()->subDays(config('softland.fecha_min_dias')),
             'fechaMax' => today()->addDays(config('softland.fecha_max_dias')),
+            // Para el buscador de artículos dentro de la cotización.
+            'prioridadDisponible' => $reorden->cargado(),
+            'recientes' => ClienteController::recientes(),
         ]);
     }
 
@@ -259,11 +263,18 @@ class CarritoController extends Controller
         ]);
     }
 
+    /** Descarta la cotización en curso (cliente y artículos). Al modificar un pedido guardado, solo vacía. */
     public function vaciar(Carrito $carrito)
     {
-        $carrito->vaciar();
+        if ($carrito->editando()) {
+            $carrito->vaciar();
 
-        return redirect()->route('carrito.index');
+            return redirect()->route('carrito.index');
+        }
+
+        $carrito->terminar();
+
+        return redirect()->route('pedidos.index')->with('aviso', 'Cotización cancelada.');
     }
 
     private function aplicar(Carrito $carrito, Articulo $articulo, float $pedida, ?Lote $lote, ?string $modo = null)
