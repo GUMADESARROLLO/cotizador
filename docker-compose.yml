@@ -9,7 +9,7 @@ services:
       - "./:/app/cotizador"
       - "./default.tmpl:/kool/default.tmpl"
     ports:
-      - "8197:80"
+      - "8187:80"
     environment:
       - APP_NAME=cotizador
       - PHP_FPM_LISTEN=/run/php-fpm.sock
