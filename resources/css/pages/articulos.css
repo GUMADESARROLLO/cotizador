@@ -52,3 +52,20 @@
     color: var(--color-ink);
     font-weight: 600;
 }
+
+/* Cotizar: artículo con menos de 6 meses de inventario (no se puede facturar) en rojo suave. */
+@layer components {
+    .tbl tbody tr.row-nofact {
+        background: #fdf1f2;
+    }
+    .tbl tbody tr.row-nofact:hover {
+        background: #fbe6e8;
+    }
+    .tbl tbody tr.row-nofact td:first-child {
+        box-shadow: inset 3px 0 0 #e8a3ab;
+    }
+    .art-nofact {
+        align-self: flex-start;
+        margin-top: 4px;
+    }
+}

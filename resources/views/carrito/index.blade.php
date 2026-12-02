@@ -238,7 +238,14 @@
                     </div>
                 </div>
                 <div class="dlg-lista" data-listado data-listado-manual data-listado-sin-url data-endpoint="{{ route('articulos.buscar', ['modo' => 'cotizar']) }}">
-                    <form class="toolbar" role="search">
+                    <form class="toolbar toolbar-busqueda" role="search">
+                        {{-- Minimalista: buscador a lo ancho; filtros y filas por página a la derecha. --}}
+                        <label class="search-box">
+                            <span class="sr-only">Buscar artículo por código o descripción</span>
+                            {!! $buscarIco !!}
+                            <input type="search" name="q" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="Buscar artículo o código…">
+                            <button type="button" class="search-clear" data-clear hidden aria-label="Borrar búsqueda">{!! $limpiarIco !!}</button>
+                        </label>
                         <div class="chips" role="group" aria-label="Filtrar artículos">
                             <button type="button" class="chip on" data-filtro="existencia" aria-pressed="true">Con existencia</button>
                             <button type="button" class="chip" data-filtro="todos" aria-pressed="false">Todos</button>
@@ -246,12 +253,6 @@
                                 <button type="button" class="chip" data-filtro="prioridad" aria-pressed="false">Prioridad A</button>
                             @endif
                         </div>
-                        <label class="search-box">
-                            <span class="sr-only">Buscar artículo por código o descripción</span>
-                            {!! $buscarIco !!}
-                            <input type="search" name="q" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="Buscar artículo o código…">
-                            <button type="button" class="search-clear" data-clear hidden aria-label="Borrar búsqueda">{!! $limpiarIco !!}</button>
-                        </label>
                         <label class="select-sm toolbar-grow">
                             <span class="sr-only">Filas por página</span>
                             <select name="per">

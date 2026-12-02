@@ -1286,3 +1286,30 @@
         background: var(--color-hover);
     }
 }
+
+/* Buscador de "Agregar artículos": el campo ocupa casi todo el ancho; chips y filas por página al final. */
+@layer components {
+    .toolbar.toolbar-busqueda {
+        flex-wrap: nowrap;
+    }
+    .toolbar.toolbar-busqueda > .search-box {
+        max-width: none;
+        flex: 1 1 auto;
+        margin-left: 0;
+    }
+    .toolbar.toolbar-busqueda > .chips {
+        flex: none;
+        flex-wrap: nowrap;
+    }
+    .toolbar.toolbar-busqueda > .select-sm {
+        flex: none;
+    }
+    @media (max-width: 767.98px) {
+        .toolbar.toolbar-busqueda {
+            flex-wrap: wrap;
+        }
+        .toolbar.toolbar-busqueda > .search-box {
+            flex-basis: 100%;
+        }
+    }
+}

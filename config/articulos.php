@@ -118,6 +118,9 @@ return [
         'fecha_corte' => env('REORDER_FECHA_CORTE'),
         'refrescar_minutos' => (int) env('REORDER_REFRESCAR_MINUTOS', 120),
         'reintento_minutos' => (int) env('REORDER_REINTENTO_MINUTOS', 10),
+        // En "Agregar artículos" de la cotización, con menos de estos meses de inventario
+        // la fila se marca en rojo suave: no se puede facturar.
+        'meses_minimo' => (float) env('REORDER_MESES_MINIMO', 6),
     ],
 
     'currency' => 'C$',

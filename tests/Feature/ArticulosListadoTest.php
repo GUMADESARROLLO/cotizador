@@ -140,4 +140,20 @@ class ArticulosListadoTest extends TestCase
         $this->app->instance(Catalogo::class, $falla);
         $this->get('/articulos/buscar')->assertOk()->assertSee('Sin conexión al catálogo');
     }
+
+    public function test_al_cotizar_marca_en_rojo_los_de_menos_de_6_meses_de_inventario(): void
+    {
+        $this->catalogo(3);
+        $this->reordenConMapa([
+            (object) ['ARTICULO' => 'ART-001', 'CATEGORIA' => 'A', 'MESES_INVENTARIO' => '2.5', 'FECHA_CATEGORIA' => '2026-10-26'],
+            (object) ['ARTICULO' => 'ART-003', 'CATEGORIA' => 'B', 'MESES_INVENTARIO' => '6.0', 'FECHA_CATEGORIA' => '2026-10-26'],
+        ]);
+
+        $html = $this->get('/articulos/buscar?f=todos&modo=cotizar')->assertOk()
+            ->assertSee('Menos de 6 meses')->getContent();
+        // Solo ART-001 (2.5 meses); 6.0 y "sin dato" no se marcan.
+        $this->assertSame(1, substr_count($html, 'row-nofact'));
+        // En Artículos (consulta) no se marca.
+        $this->get('/articulos/buscar?f=todos')->assertDontSee('row-nofact', false);
+    }
 }
