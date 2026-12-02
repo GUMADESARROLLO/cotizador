@@ -1,0 +1,13 @@
+version: "3"
+
+# Compila el CSS/JS (Vite) en public/build. No queda corriendo: se usa en cada despliegue.
+#   docker-compose -f docker-compose.assets.yml run --rm assets
+# (public/build está en .gitignore y la imagen de PHP no trae Node.)
+# Archivo aparte (sin "profiles") para que funcione también con docker-compose v1.
+services:
+  assets:
+    image: node:22-alpine
+    working_dir: /app
+    volumes:
+      - "./:/app"
+    command: sh -c "npm ci --no-audit --no-fund && npm run build"
